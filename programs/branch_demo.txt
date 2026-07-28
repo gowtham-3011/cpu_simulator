@@ -1,0 +1,28 @@
+# branch_demo.txt
+#
+# Exercises the control hazard: we always predict not-taken (keep fetching
+# sequentially) and resolve BEQ in EX. Here R1 == R2, so the branch IS
+# taken -- a misprediction -- which flushes the two instructions fetched
+# right behind it (indices 2 and 3 below) and costs a 2-cycle penalty.
+#
+# Branch offsets are relative to (pc_of_branch + 1), i.e. the instruction
+# right after the branch. Instruction indices (0-based, in program order):
+#   0: ADD R4, R1, R2      -- unrelated work before the branch
+#   1: BEQ R1, R2, 2       -- R1==R2 -> taken; target = 1 + 1 + 2 = 4
+#   2: ADD R5, R1, R2      -- WRONG PATH: fetched under not-taken assumption,
+#   3: SUB R6, R1, R2      --            squashed when the branch resolves
+#   4: AND R7, R3, R3      -- correct-path landing target
+#   5: OR  R0, R3, R3      -- writes R0 (hardwired zero) -- harmless padding
+#
+#   ./sim programs/branch_demo.txt
+
+.reg R1 = 4
+.reg R2 = 4
+.reg R3 = 9
+
+ADD R4, R1, R2   # 0: R4 = 8
+BEQ R1, R2, 2    # 1: R1 == R2 (4==4) -> TAKEN -> mispredicted -> flush, jump to index 4
+ADD R5, R1, R2   # 2: squashed -- should never affect final register state
+SUB R6, R1, R2   # 3: squashed -- should never affect final register state
+AND R7, R3, R3   # 4: R7 = 9 & 9 = 9   (correct-path target)
+OR  R0, R3, R3   # 5: writes R0, which stays hardwired to 0

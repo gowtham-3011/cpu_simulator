@@ -1,0 +1,47 @@
+# cache_loop.txt
+#
+# Loops 8 times over the same 4 words (addresses 0, 4, 8, 12 -- 16 bytes
+# total), reloading all four every iteration. That's 32 LOADs touching only
+# 4 distinct cache blocks, so once each block is pulled in it should stay
+# resident for the rest of the run: a textbook demonstration of temporal
+# locality and why a cache pays off on repeated access patterns.
+#
+# R0 doubles as the "always zero" register (hardwired) both for the base
+# address of the loads and as the unconditional-jump trick below: comparing
+# any register against itself via BEQ is always true, so
+#   BEQ R0, R0, offset
+# is an unconditional jump -- this toy ISA has no dedicated jump
+# instruction, so branch-to-self is how loops close.
+#
+# Instruction indices (0-based):
+#   0: LOAD R4, 0(R0)
+#   1: LOAD R5, 4(R0)
+#   2: LOAD R6, 8(R0)
+#   3: LOAD R7, 12(R0)
+#   4: SUB  R1, R1, R2      -- counter--
+#   5: BEQ  R1, R0, 1        -- exit when counter hits 0; target = 5+1+1 = 7
+#   6: BEQ  R0, R0, -7        -- unconditional jump back to index 0
+#   7: ADD  R0, R0, R0         -- exit landing pad (no-op)
+#
+# Try it under different cache configs to see the hit-rate effect of block
+# size (all 4 addresses share one 16-byte block, vs. each getting its own
+# 4-byte block):
+#
+#   ./sim programs/cache_loop.txt --cache-size 256 --assoc 2 --block-size 16
+#   ./sim programs/cache_loop.txt --cache-size 256 --assoc 2 --block-size 4
+
+.reg R1 = 8
+.reg R2 = 1
+.mem 0 = 111
+.mem 4 = 222
+.mem 8 = 333
+.mem 12 = 444
+
+LOAD R4, 0(R0)     # 0
+LOAD R5, 4(R0)     # 1
+LOAD R6, 8(R0)     # 2
+LOAD R7, 12(R0)    # 3
+SUB  R1, R1, R2    # 4
+BEQ  R1, R0, 1     # 5
+BEQ  R0, R0, -7    # 6
+ADD  R0, R0, R0    # 7

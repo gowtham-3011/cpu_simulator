@@ -1,0 +1,26 @@
+# forwarding_demo.txt
+#
+# Five back-to-back ADD/SUB instructions, each depending on the register the
+# immediately preceding instruction just wrote. No loads, no branches --
+# this isolates EX/MEM -> EX and MEM/WB -> EX forwarding.
+#
+# With forwarding enabled (default), every instruction below flows through
+# the pipeline with zero stalls: by the time each one reaches EX, the value
+# it needs is available either from EX/MEM (the instruction directly ahead)
+# or MEM/WB (two instructions ahead).
+#
+# Run with --no-forward to see the same program become stall-only: since
+# without an EX-stage bypass a value isn't safely visible until its
+# producer reaches MEM/WB, ID must wait a producer out each time.
+#
+#   ./sim programs/forwarding_demo.txt
+#   ./sim programs/forwarding_demo.txt --no-forward
+
+.reg R1 = 1
+.reg R2 = 2
+
+ADD R3, R1, R2   # R3 = 1 + 2  = 3
+ADD R4, R3, R2   # R4 = 3 + 2  = 5   depends on R3 (previous instruction)
+ADD R5, R4, R2   # R5 = 5 + 2  = 7   depends on R4 (previous instruction)
+ADD R6, R5, R2   # R6 = 7 + 2  = 9   depends on R5 (previous instruction)
+SUB R7, R6, R1   # R7 = 9 - 1  = 8   depends on R6 (previous instruction)

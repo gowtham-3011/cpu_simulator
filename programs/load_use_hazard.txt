@@ -1,0 +1,20 @@
+# load_use_hazard.txt
+#
+# A LOAD immediately followed by an instruction that needs the loaded
+# value. Even with forwarding enabled, this needs exactly one stall cycle:
+# the data doesn't exist until LOAD finishes MEM, one stage later than an
+# ALU instruction's EX result would have been ready, so there is nothing
+# for the EX-stage forwarding mux to supply yet when the dependent
+# instruction reaches EX right behind it.
+#
+# The instruction after that (SUB) depends on the ADD's result instead,
+# which forwarding resolves normally with zero extra stalls.
+#
+#   ./sim programs/load_use_hazard.txt
+
+.reg R1 = 0
+.mem 0 = 42
+
+LOAD R2, 0(R1)    # R2 = MEM[0] = 42
+ADD  R3, R2, R2   # R3 = 84  -- load-use hazard: forces a 1-cycle stall
+SUB  R4, R3, R1   # R4 = 84  -- depends on R3, resolved by ordinary forwarding
